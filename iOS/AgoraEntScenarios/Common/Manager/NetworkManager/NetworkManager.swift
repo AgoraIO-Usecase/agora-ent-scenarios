@@ -54,7 +54,7 @@ public class NetworkManager:NSObject {
     @objc public static let shared = NetworkManager()
     private let baseUrl = "https://agoraktv.xyz/1.1/functions/"
     private var baseServerUrl: String {
-        return AppContext.shared.baseServerUrl + "toolbox/"
+        return AppContext.shared.baseServerUrl + "toolbox"
     }
     
     /// get tokens

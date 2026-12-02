@@ -14,9 +14,9 @@
     NSString *url = @"";
     if(route && route.length > 0){
         if (method && method.length > 0) {
-            url = [NSString stringWithFormat:@"%@?act=%@&op=%@",[self getHostUrl],route,method];
+            url = [NSString stringWithFormat:@"%@/?act=%@&op=%@",[self getHostUrl],route,method];
         }else{
-           url =  [NSString stringWithFormat:@"%@?act=%@",[self getHostUrl],route];
+           url =  [NSString stringWithFormat:@"%@/?act=%@",[self getHostUrl],route];
         }
     }else{
         return [self getRequestUrl:method];
