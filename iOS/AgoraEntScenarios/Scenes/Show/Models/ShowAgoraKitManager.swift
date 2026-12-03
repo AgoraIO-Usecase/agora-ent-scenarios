@@ -153,7 +153,7 @@ class ShowAgoraKitManager: NSObject {
                                      "src": "iOS",
                                      "payload": JSONObject.toJsonString(dict: userInfo) ?? ""]
         let baseURL = AppContext.shared.baseServerUrl
-        NetworkManager.shared.postRequest(urlString: "\(baseURL)/toolbox/v1/moderation/audio",
+        NetworkManager.shared.postRequest(urlString: "\(baseURL)toolbox/v1/moderation/audio",
                                           params: parasm) { response in
             ShowLogger.info("response === \(response)")
         } failure: { errr in

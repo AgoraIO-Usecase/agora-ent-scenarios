@@ -98,8 +98,8 @@ class KeyCenter: NSObject {
     static let AIChatAgentServerDevUrl = "https://ai-chat-service-staging.sh3t.agoralab.co"
     static let AIChatAgentServerUrl = "https://ai-chat-service.apprtc.cn"
     
-    static let HostUrl: String = "https://gateway-fulldemo.apprtc.cn/"
-    static let HostUrlDev: String = "https://gateway-fulldemo-staging.agoralab.co/"
+    static let HostUrl: String = "https://gateway-fulldemo.apprtc.cn"
+    static let HostUrlDev: String = "https://gateway-fulldemo-staging.agoralab.co"
 
     static let baseServerUrlDev: String? = "https://service-staging.agora.io/"
     static let baseServerUrl: String? = "https://service.apprtc.cn/"
