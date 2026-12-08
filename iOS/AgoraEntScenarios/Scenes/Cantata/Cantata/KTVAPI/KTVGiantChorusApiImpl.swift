@@ -122,7 +122,7 @@ fileprivate enum KTVSongMode: Int {
     
     private let tag = "KTV_API_LOG"
     private let messageId = "agora:scenarioAPI"
-    private let version = "6.0.0"
+    private let version = "6.0.1"
     private let lyricSyncVersion = 2
     
     private var apiRepoter: APIReporter?
