@@ -10,7 +10,7 @@ import AgoraCommon
 class RttApiManager {
     static let shared = RttApiManager()
     
-    private let domain = "https://api.agora.io/"
+    private let domain = "https://api.agora.io"
     
     private let TAG = "RttApiManager"
     private var auth = ""
