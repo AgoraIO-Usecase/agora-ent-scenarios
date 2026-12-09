@@ -22,5 +22,6 @@ Pod::Spec.new do |s|
    CMD
 
    s.vendored_frameworks = 'RTMLibs/*.xcframework'
+   s.source_files = 'RTMLifecycle/*.{h,m}'
   
 end 
