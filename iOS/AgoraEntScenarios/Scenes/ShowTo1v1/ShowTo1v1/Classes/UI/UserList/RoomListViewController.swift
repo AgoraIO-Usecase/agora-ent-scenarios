@@ -12,6 +12,7 @@ import AgoraRtcKit
 import VideoLoaderAPI
 import AgoraCommon
 import AgoraRtmKit
+import AgoraRtm
 import AudioScenarioApi
 import SVProgressHUD
 
@@ -66,6 +67,7 @@ class TokenObject {
 
 private let kShowGuideAlreadyKey = "already_show_guide_show1v1"
 class RoomListViewController: UIViewController {
+    private var isClosing = false
     var userInfo: ShowTo1v1UserInfo?
     private let prepareConfig = PrepareConfig()
     private var setupStatus: ShowTo1v1APISetupStatus = .idle
@@ -487,12 +489,14 @@ extension RoomListViewController {
 
 extension RoomListViewController {
     @objc func _backAction() {
+        guard !isClosing else { return }
+        isClosing = true
         callApi.deinitialize {
         }
         rtcEngine.leaveChannel()
         AgoraRtcEngineKit.destroy()
         rtmClient.logout()
-        rtmClient.destroy()
+        rtmClient.destroyOnce()
         VideoLoaderApiImpl.shared.cleanCache()
         AgoraEntLog.autoUploadLog(scene: ShowTo1v1Logger.kLogKey)
         self.navigationController?.popViewController(animated: true)

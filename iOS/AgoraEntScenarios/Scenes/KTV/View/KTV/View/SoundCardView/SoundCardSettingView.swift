@@ -62,7 +62,6 @@ import Foundation
         tableView.dataSource = self
         tableView.delegate = self
         tableView.separatorColor = UIColor(hexString: "#F2F2F6")
-        tableView.registerCell(UITableViewCell.self, forCellReuseIdentifier: "effect")
         tableView.registerCell(UITableViewCell.self, forCellReuseIdentifier: "cell")
         tableView.registerCell(SoundCardMicCell.self, forCellReuseIdentifier: "mic")
         tableView.registerCell(SoundCardSwitchCell.self, forCellReuseIdentifier: "switch")
@@ -203,20 +202,15 @@ extension SoundCardSettingView: UITableViewDataSource, UITableViewDelegate {
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         
         if indexPath.row == 1 {
-            let cell: UITableViewCell = tableView.dequeueReusableCell(withIdentifier: "effect", for: indexPath)
-            let rightLabel = UILabel()
-            rightLabel.font = UIFont.systemFont(ofSize: 12)
-            rightLabel.textColor = .gray
-            rightLabel.translatesAutoresizingMaskIntoConstraints = false
-            cell.contentView.addSubview(rightLabel)
-
-            rightLabel.trailingAnchor.constraint(equalTo: cell.contentView.trailingAnchor, constant: -20).isActive = true
-            rightLabel.centerYAnchor.constraint(equalTo: cell.contentView.centerYAnchor).isActive = true
+            let cell = tableView.dequeueReusableCell(withIdentifier: "effect")
+                ?? UITableViewCell(style: .value1, reuseIdentifier: "effect")
+            cell.detailTextLabel?.font = UIFont.systemFont(ofSize: 12)
+            cell.detailTextLabel?.textColor = .gray
             
             cell.textLabel?.font = UIFont.systemFont(ofSize: 13)
             cell.accessoryType = .disclosureIndicator
             cell.textLabel?.text = Bundle.localizedString("ktv_pre_effect", bundleName: "KtvResource")
-            rightLabel.text = getEffectDesc(with: self.effectType)
+            cell.detailTextLabel?.text = getEffectDesc(with: self.effectType)
             cell.selectionStyle = .none
             return cell
         } else if indexPath.row == 0 {

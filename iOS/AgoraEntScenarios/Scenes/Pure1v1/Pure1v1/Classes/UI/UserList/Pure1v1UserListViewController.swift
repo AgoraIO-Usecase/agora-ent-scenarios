@@ -11,6 +11,7 @@ import CallAPI
 import AgoraRtcKit
 import AgoraCommon
 import AgoraRtmKit
+import AgoraRtm
 import AudioScenarioApi
 
 
@@ -68,6 +69,7 @@ class TokenObject {
 
 private let kShowGuideAlreadyKey = "already_show_guide"
 class Pure1v1UserListViewController: UIViewController {
+    private var isClosing = false
     var userInfo: Pure1v1UserInfo?
     private let prepareConfig = PrepareConfig()
     private var setupStatus: Pure1v1APISetupStatus = .idle
@@ -446,13 +448,15 @@ extension Pure1v1UserListViewController {
     }
     
     @objc func _backAction() {
+        guard !isClosing else { return }
+        isClosing = true
         callApi.deinitialize {
         }
         service?.leaveRoom { err in
         }
         
         rtmManager?.logout()
-        rtmClient.destroy()
+        rtmClient.destroyOnce()
         AgoraRtcEngineKit.destroy()
         AgoraEntLog.autoUploadLog(scene: Pure1v1Logger.kLogKey)
         self.navigationController?.popViewController(animated: true)

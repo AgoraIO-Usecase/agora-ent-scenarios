@@ -7,6 +7,7 @@
 
 import Foundation
 import AgoraRtmKit
+import AgoraRtm
 
 public class AUISyncManager: NSObject {
     public var sceneMap: [String: AUIScene] = [:]
@@ -44,7 +45,7 @@ public class AUISyncManager: NSObject {
     
     public func destroy() {
         if let rtmClient = _rtmClientByInternal {
-            rtmClient.destroy()
+            rtmClient.destroyOnce()
         }
     }
     

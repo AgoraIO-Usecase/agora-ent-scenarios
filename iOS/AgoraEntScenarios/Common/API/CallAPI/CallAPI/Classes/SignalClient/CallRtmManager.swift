@@ -7,6 +7,7 @@
 
 import Foundation
 import AgoraRtmKit
+import AgoraRtm
 
 public func createRtmClient(appId: String, userId: String, logConfig: AgoraRtmLogConfig?) -> AgoraRtmClientKit {
     let rtmConfig = AgoraRtmClientConfig(appId: appId, userId: userId)
@@ -118,7 +119,7 @@ public class CallRtmManager: NSObject {
     public func logout() {
         if isExternalRtmClient == false {
             rtmClient.logout()
-            rtmClient.destroy()
+            rtmClient.destroyOnce()
             self.isConnected = false
         }
     }
