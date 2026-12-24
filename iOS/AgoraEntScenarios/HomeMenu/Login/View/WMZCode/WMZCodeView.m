@@ -49,6 +49,8 @@
 
 @property(nonatomic,assign)CGFloat seconds;                   //秒数
 
+@property(nonatomic,assign)BOOL isSliderTracking;              //是否正在拖动滑块
+
 @end
 @implementation WMZCodeView
 /*
@@ -93,7 +95,9 @@
     
     [self addSubview:({
         self.slider.frame = CGRectMake(margin, CGRectGetMaxY(self.mainImage.frame), self.width-margin*2, 55);
-        [self.slider addTarget:self action:@selector(buttonAction:forEvent:) forControlEvents:UIControlEventAllTouchEvents];
+        [self.slider addTarget:self action:@selector(sliderTouchDown:) forControlEvents:UIControlEventTouchDown];
+        [self.slider addTarget:self action:@selector(sliderValueChanged:) forControlEvents:UIControlEventValueChanged];
+        [self.slider addTarget:self action:@selector(sliderTouchEnded:) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
         self.slider;
     })];
     
@@ -159,41 +163,68 @@
    
 }
 
-//图片验证滑块的所有事件
-- (void)buttonAction:(UISlider*)slider forEvent:(UIEvent *)event{
-    UITouchPhase phase = event.allTouches.anyObject.phase;
-    if (phase == UITouchPhaseBegan) {
-        dispatch_queue_t global = dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0);
-        self.seconds = 0;
-        timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, global);
-        dispatch_source_set_timer(timer, DISPATCH_TIME_NOW, 0.1 * NSEC_PER_SEC, 0 * NSEC_PER_SEC);
-        dispatch_source_set_event_handler(timer, ^{
-            self.seconds+=0.1;
-            NSLog(@"%.1f",self.seconds);
-        });
-        dispatch_resume(timer);
+// iOS 26 的 UISlider 不再为 allTouchEvents 提供完整的 UIEvent.allTouches，
+// 无法再通过触摸 phase 判断拖动过程及结束，改为监听 UISlider 的标准控件事件。
+- (void)sliderTouchDown:(UISlider *)slider {
+    [self beginSliderTracking];
+}
+
+- (void)sliderValueChanged:(UISlider *)slider {
+    // 部分系统版本可能只发送 valueChanged、不发送 touchDown，补一次开始状态。
+    if (!self.isSliderTracking) {
+        [self beginSliderTracking];
     }
-    else if(phase == UITouchPhaseEnded){
-        if (timer) {
-            dispatch_source_cancel(timer);
-        }
-        
-        CGFloat x = self.maskView.frame.origin.x;
-        if (fabs(self.moveImage.frame.origin.x-x)<=5.00) {
-            [self.layer addAnimation:successAnimal() forKey:@"successAnimal"];
-            [self successShow];
-        }else{
-            [self.layer addAnimation:failAnimal() forKey:@"failAnimal"];
-            [self defaultSlider];
-            [self failShow];
-        }
-    }else if (phase == UITouchPhaseMoved){
-        if (slider.value>self.width-margin*2-codeSize) {
-            slider.value = self.width-margin*2-codeSize;
-            return;
-        }
-        [self changeSliderWithVlue:slider.value];
-        
+    if (slider.value > self.width-margin*2-codeSize) {
+        slider.value = self.width-margin*2-codeSize;
+        return;
+    }
+    [self changeSliderWithVlue:slider.value];
+}
+
+- (void)sliderTouchEnded:(UISlider *)slider {
+    // 以松手时的最终 value 为准，避免最后一帧 valueChanged 丢失。
+    [self changeSliderWithVlue:slider.value];
+    [self finishSliderTracking];
+}
+
+- (void)beginSliderTracking {
+    if (self.isSliderTracking) {
+        return;
+    }
+    self.isSliderTracking = YES;
+    dispatch_queue_t global = dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0);
+    self.seconds = 0;
+    if (timer) {
+        dispatch_source_cancel(timer);
+        timer = nil;
+    }
+    timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, global);
+    dispatch_source_set_timer(timer, DISPATCH_TIME_NOW, 0.1 * NSEC_PER_SEC, 0 * NSEC_PER_SEC);
+    dispatch_source_set_event_handler(timer, ^{
+        self.seconds+=0.1;
+        NSLog(@"%.1f",self.seconds);
+    });
+    dispatch_resume(timer);
+}
+
+- (void)finishSliderTracking {
+    if (!self.isSliderTracking) {
+        return;
+    }
+    self.isSliderTracking = NO;
+    if (timer) {
+        dispatch_source_cancel(timer);
+        timer = nil;
+    }
+
+    CGFloat x = self.maskView.frame.origin.x;
+    if (fabs(self.moveImage.frame.origin.x-x)<=5.00) {
+        [self.layer addAnimation:successAnimal() forKey:@"successAnimal"];
+        [self successShow];
+    }else{
+        [self.layer addAnimation:failAnimal() forKey:@"failAnimal"];
+        [self defaultSlider];
+        [self failShow];
     }
 }
 
@@ -214,8 +245,10 @@
 //刷新按钮事件
 - (void)refreshAction{
     self.seconds = 0;
+    self.isSliderTracking = NO;
     if (timer) {
         dispatch_source_cancel(timer);
+        timer = nil;
     }
     
     [self getRandomPoint];
