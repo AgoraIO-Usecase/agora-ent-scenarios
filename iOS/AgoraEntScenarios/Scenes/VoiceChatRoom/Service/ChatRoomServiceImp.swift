@@ -13,7 +13,7 @@ import AgoraCommon
 import RTMSyncManager
 import AgoraRtmKit
 
-private let kSceneId = "scene_chatRoom_6.0.1"
+private let kSceneId = "scene_chatRoom_6.0.2"
 
 @objc public class VoiceChatLog: NSObject {
     

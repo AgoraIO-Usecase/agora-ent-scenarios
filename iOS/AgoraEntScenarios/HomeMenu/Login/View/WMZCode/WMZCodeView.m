@@ -21,11 +21,11 @@
 #define WMZfont 22
 
 #import "WMZCodeView.h"
+#import <QuartzCore/QuartzCore.h>
+
+static const CGFloat WMZMatchTolerance = 5.0;
 
 @interface WMZCodeView()
-{
-    dispatch_source_t timer; //定时器
-}
 
 @property(nonatomic,copy)callBack block;                      //回调
 
@@ -47,7 +47,11 @@
 
 @property(nonatomic,assign)CGFloat height;                    //self的frame的height
 
-@property(nonatomic,assign)CGFloat seconds;                   //秒数
+@property(nonatomic,assign)CFTimeInterval sliderStartTime;
+@property(nonatomic,assign)CFTimeInterval seconds;
+@property(nonatomic,assign)BOOL hasPendingSliderValue;
+@property(nonatomic,assign)NSUInteger verificationGeneration;
+@property(nonatomic,strong)UIImageView *successView;
 
 @end
 @implementation WMZCodeView
@@ -75,6 +79,7 @@
  *
  */
 - (WMZCodeView*)addCodeViewWithFrame:(CGRect)rect withBlock:(callBack)block{
+    [self removeFromSuperview];
     self.frame = rect;
     self.block = block;
     [self CodeTypeImageView];
@@ -93,14 +98,12 @@
     
     [self addSubview:({
         self.slider.frame = CGRectMake(margin, CGRectGetMaxY(self.mainImage.frame), self.width-margin*2, 55);
-        [self.slider addTarget:self action:@selector(buttonAction:forEvent:) forControlEvents:UIControlEventAllTouchEvents];
         self.slider;
     })];
     
     [self addSubview:({
         self.refresh.frame = CGRectMake(self.width-margin-50, CGRectGetMaxY(self.slider.frame), 40, 40);
         [self.refresh setImage:[UIImage imageNamed:@"refresh"] forState:UIControlStateNormal];
-        [self.refresh addTarget:self action:@selector(refreshAction) forControlEvents:UIControlEventTouchUpInside];
         self.refresh;
     })];
     
@@ -159,41 +162,55 @@
    
 }
 
-//图片验证滑块的所有事件
-- (void)buttonAction:(UISlider*)slider forEvent:(UIEvent *)event{
-    UITouchPhase phase = event.allTouches.anyObject.phase;
-    if (phase == UITouchPhaseBegan) {
-        dispatch_queue_t global = dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0);
-        self.seconds = 0;
-        timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, global);
-        dispatch_source_set_timer(timer, DISPATCH_TIME_NOW, 0.1 * NSEC_PER_SEC, 0 * NSEC_PER_SEC);
-        dispatch_source_set_event_handler(timer, ^{
-            self.seconds+=0.1;
-            NSLog(@"%.1f",self.seconds);
-        });
-        dispatch_resume(timer);
+// iOS 26 上 UIEvent.allTouches 可能为空，直接使用 UISlider 的控件事件。
+- (BOOL)isSliderTracking {
+    return self.sliderStartTime > 0;
+}
+
+- (void)sliderTouchDown:(UISlider *)slider {
+    if (self.userInteractionEnabled && !self.isSliderTracking) {
+        self.sliderStartTime = CACurrentMediaTime();
     }
-    else if(phase == UITouchPhaseEnded){
-        if (timer) {
-            dispatch_source_cancel(timer);
-        }
-        
-        CGFloat x = self.maskView.frame.origin.x;
-        if (fabs(self.moveImage.frame.origin.x-x)<=5.00) {
-            [self.layer addAnimation:successAnimal() forKey:@"successAnimal"];
-            [self successShow];
-        }else{
-            [self.layer addAnimation:failAnimal() forKey:@"failAnimal"];
-            [self defaultSlider];
-            [self failShow];
-        }
-    }else if (phase == UITouchPhaseMoved){
-        if (slider.value>self.width-margin*2-codeSize) {
-            slider.value = self.width-margin*2-codeSize;
-            return;
-        }
-        [self changeSliderWithVlue:slider.value];
-        
+}
+
+- (void)sliderValueChanged:(UISlider *)slider {
+    if (!self.userInteractionEnabled) {
+        return;
+    }
+    // 部分系统可能不发 touchDown。辅助功能单独调值时只预览，不开始拖动。
+    if (slider.isTracking && !self.isSliderTracking) {
+        [self sliderTouchDown:slider];
+    }
+    self.hasPendingSliderValue = YES;
+    [self changeSliderWithVlue:slider.value];
+}
+
+- (void)sliderTouchCancelled {
+    self.sliderStartTime = 0;
+    self.hasPendingSliderValue = NO;
+    self.seconds = 0;
+    [self defaultSlider];
+}
+
+- (void)submitSlider:(UISlider *)slider {
+    if (!self.window || !self.userInteractionEnabled || (!self.isSliderTracking && !self.hasPendingSliderValue)) {
+        return;
+    }
+    self.seconds = self.isSliderTracking ? CACurrentMediaTime() - self.sliderStartTime : 0;
+    self.sliderStartTime = 0;
+    self.hasPendingSliderValue = NO;
+    [self changeSliderWithVlue:slider.value];
+
+    CGFloat x = self.maskView.frame.origin.x;
+    if (fabs(self.moveImage.frame.origin.x-x) <= WMZMatchTolerance) {
+        self.userInteractionEnabled = NO;
+        self.verificationGeneration++;
+        [self.layer addAnimation:successAnimal() forKey:@"successAnimal"];
+        [self successShow];
+    }else{
+        [self.layer addAnimation:failAnimal() forKey:@"failAnimal"];
+        [self defaultSlider];
+        [self failShow];
     }
 }
 
@@ -211,13 +228,28 @@
     self.moveImage.frame = rect;
 }
 
+- (void)didMoveToWindow {
+    [super didMoveToWindow];
+    if (!self.window) {
+        [self cancelVerification];
+    }
+}
+
+- (void)cancelVerification {
+    // 单例会被下一个弹窗复用，让前一轮的延迟回调失效。
+    self.verificationGeneration++;
+    [self.successView removeFromSuperview];
+    self.successView = nil;
+    if (self.slider.isTracking) {
+        [self.slider cancelTrackingWithEvent:nil];
+    }
+    [self sliderTouchCancelled];
+    self.userInteractionEnabled = YES;
+}
+
 //刷新按钮事件
 - (void)refreshAction{
-    self.seconds = 0;
-    if (timer) {
-        dispatch_source_cancel(timer);
-    }
-    
+    [self cancelVerification];
     [self getRandomPoint];
     [self addMoveImage];
     [self defaultSlider];
@@ -247,34 +279,36 @@ static inline CABasicAnimation *failAnimal(){
 
 //成功的操作
 - (void)successShow{
+    NSUInteger generation = self.verificationGeneration;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        __weak __typeof(self)weakSelf = self;
+        if (generation != self.verificationGeneration) {
+            return;
+        }
         NSString *tip = @"";
         if (self.seconds>0) {
             tip = [NSString stringWithFormat:@"耗时%.1fs",self.seconds];
         }
         
-        UIImageView *successView;
-        [self.mainImage addSubview:({
-            successView = [[UIImageView alloc] initWithFrame:self.mainImage.bounds];
-            [successView setImage:[UIImage imageNamed:@"success"]];
-            
-            UILabel *label = [[UILabel alloc] initWithFrame:CGRectMake(0, self.mainImage.bounds.size.height-60, self.mainImage.bounds.size.width, 50)];
-            label.textAlignment = NSTextAlignmentCenter;
-            label.font = [UIFont systemFontOfSize:16];
-            label.text = tip;
-            label.textColor = [UIColor whiteColor];
-            [successView addSubview:label];
-            
-            successView;
-        })];
+        self.successView = [[UIImageView alloc] initWithFrame:self.mainImage.bounds];
+        self.successView.image = [UIImage imageNamed:@"success"];
+        [self.mainImage addSubview:self.successView];
+        UILabel *label = [[UILabel alloc] initWithFrame:CGRectMake(0, self.mainImage.bounds.size.height-60, self.mainImage.bounds.size.width, 50)];
+        label.textAlignment = NSTextAlignmentCenter;
+        label.font = [UIFont systemFontOfSize:16];
+        label.text = tip;
+        label.textColor = [UIColor whiteColor];
+        [self.successView addSubview:label];
         
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            if (weakSelf.block) {
-                weakSelf.block(YES);
+            if (generation != self.verificationGeneration) {
+                return;
             }
-            [successView removeFromSuperview];
-            [weakSelf refreshAction];
+            if (self.block) {
+                self.block(YES);
+            }
+            if (generation == self.verificationGeneration) {
+                [self refreshAction];
+            }
         });
     });
    
@@ -282,13 +316,11 @@ static inline CABasicAnimation *failAnimal(){
 
 - (void)failShow
 {
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        __weak __typeof(self)weakSelf = self;
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            if (weakSelf.block) {
-                weakSelf.block(NO);
-            }
-        });
+    NSUInteger generation = self.verificationGeneration;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (generation == self.verificationGeneration && self.block) {
+            self.block(NO);
+        }
     });
 }
 
@@ -392,6 +424,10 @@ static inline UIBezierPath* getCodePath(){
 - (WMZSlider *)slider{
     if (!_slider) {
         _slider = [WMZSlider new];
+        [_slider addTarget:self action:@selector(sliderTouchDown:) forControlEvents:UIControlEventTouchDown];
+        [_slider addTarget:self action:@selector(sliderValueChanged:) forControlEvents:UIControlEventValueChanged];
+        [_slider addTarget:self action:@selector(submitSlider:) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside];
+        [_slider addTarget:self action:@selector(sliderTouchCancelled) forControlEvents:UIControlEventTouchCancel];
         [_slider setThumbImage:[UIImage imageNamed:@"login_slide_thumb"] forState:UIControlStateNormal];
         [_slider setMinimumTrackTintColor:[UIColor colorWithWhite:0.89 alpha:1]];
         [_slider setMaximumTrackTintColor:[UIColor colorWithWhite:0.89 alpha:1]];
@@ -403,6 +439,7 @@ static inline UIBezierPath* getCodePath(){
 -(UIButton *)refresh{
     if (!_refresh) {
         _refresh = [UIButton buttonWithType:UIButtonTypeCustom];
+        [_refresh addTarget:self action:@selector(refreshAction) forControlEvents:UIControlEventTouchUpInside];
         [_refresh setAdjustsImageWhenHighlighted:NO];
     }
     return _refresh;
@@ -434,6 +471,35 @@ static inline UIBezierPath* getCodePath(){
 @end
 
 @implementation WMZSlider
+
+// 系统默认步长可能跨过整个容差区间，按拼图的实际移动距离调整。
+- (void)adjustAccessibilityValueBy:(CGFloat)distance {
+    CGFloat travel = CGRectGetWidth(self.bounds) - codeSize;
+    if (!self.enabled || self.isTracking || travel <= 0) {
+        return;
+    }
+    self.value += distance / travel;
+    [self sendActionsForControlEvents:UIControlEventValueChanged];
+}
+
+- (void)accessibilityIncrement {
+    [self adjustAccessibilityValueBy:WMZMatchTolerance];
+}
+
+- (void)accessibilityDecrement {
+    [self adjustAccessibilityValueBy:-WMZMatchTolerance];
+}
+
+// 辅助功能调值只移动拼图，用户明确激活控件后才提交。
+- (BOOL)accessibilityActivate {
+    if (!self.enabled || self.isTracking) {
+        return NO;
+    }
+    // UISlider 的 primaryAction 与 valueChanged 关联，显式激活才走松手提交路径。
+    [self sendActionsForControlEvents:UIControlEventTouchUpInside];
+    return YES;
+}
+
 //改变滑动条高度
 - (CGRect)trackRectForBounds:(CGRect)bounds{
     CGRect result = [super trackRectForBounds:bounds];

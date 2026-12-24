@@ -81,6 +81,9 @@
 }
 
 - (void)closeBtnClickEvent{
+    if (self.codeView.superview == self) {
+        [self.codeView cancelVerification];
+    }
     if (self.delegate && [self.delegate respondsToSelector:@selector(closeBtnAction)]) {
         [self.delegate closeBtnAction];
     }
