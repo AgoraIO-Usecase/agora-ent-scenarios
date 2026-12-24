@@ -32,6 +32,9 @@ NS_ASSUME_NONNULL_BEGIN
 //刷新图形验证码
 - (void)refreshAction;
 
+// 关闭弹窗时立即取消本次验证及尚未送达的回调。
+- (void)cancelVerification;
+
 @end
 
 @interface WMZSlider : UISlider
